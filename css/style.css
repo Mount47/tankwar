@@ -1,0 +1,130 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body {
+  background: #05070a;
+  color: #e8e8e8;
+  font-family: "Courier New", ui-monospace, Menlo, Consolas, monospace;
+  display: flex; align-items: center; justify-content: center;
+  min-height: 100%;
+  overflow: hidden;
+  -webkit-user-select: none; user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  background-image: repeating-linear-gradient(0deg, rgba(255,255,255,0.02) 0px, rgba(255,255,255,0.02) 1px, transparent 1px, transparent 3px);
+}
+#stage { position: relative; }
+/* Constrain by height as well as width: the canvas is 4:3, and a width-only
+   rule overflowed the viewport on landscape phones, clipping the bottom of the
+   playfield (manifest.json even asks for landscape). */
+#wrap {
+  position: relative;
+  width: min(96vw, 832px, calc((100vh - 16px) * 4 / 3));
+  width: min(96vw, 832px, calc((100dvh - 16px) * 4 / 3));
+}
+canvas#game {
+  display: block; width: 100%; height: auto;
+  image-rendering: pixelated; image-rendering: crisp-edges;
+  background: #000;
+  border: 4px solid #2a2a2a; border-radius: 4px;
+  box-shadow: 0 0 40px rgba(0,180,255,0.14), 0 0 120px rgba(0,120,255,0.10);
+}
+#overlays { position: absolute; inset: 0; }
+.screen {
+  position: absolute; inset: 0; display: none;
+  align-items: center; justify-content: center;
+  background: rgba(5,8,12,0.74);
+}
+.screen.active { display: flex; }
+.panel {
+  text-align: center; padding: 26px 30px;
+  background: rgba(10,14,20,0.95);
+  border: 3px solid #3a3f48;
+  box-shadow: inset 0 0 0 2px #0a0d12, 0 0 30px rgba(0,0,0,0.8);
+  max-width: 92vw; max-height: 92vh; overflow: auto;
+}
+.panel.wide { max-width: min(96vw, 680px); }
+.logo {
+  font-size: clamp(30px, 8vw, 54px); letter-spacing: 4px;
+  color: #ffd23f; text-shadow: 0 0 12px rgba(255,180,0,0.6), 3px 3px 0 #7a3c00;
+  margin-bottom: 4px;
+}
+.logo-sub { color: #8fb3d9; letter-spacing: 3px; font-size: 12px; margin-bottom: 22px; }
+h2 { font-size: 24px; color: #ffd23f; letter-spacing: 3px; margin-bottom: 18px; text-shadow: 0 0 10px rgba(255,180,0,0.5); }
+.menu-buttons { display: flex; flex-direction: column; gap: 9px; align-items: center; }
+.btn {
+  cursor: pointer; background: #1a2028; color: #e8e8e8;
+  border: 2px solid #4a5260; padding: 10px 18px;
+  font-family: inherit; font-size: 15px; letter-spacing: 1px;
+  min-width: 220px; border-radius: 2px;
+  transition: all .08s ease;
+}
+.btn:hover { background: #24303c; border-color: #ffd23f; color: #ffd23f; box-shadow: 0 0 12px rgba(255,210,63,0.25); }
+.btn:active { transform: translateY(1px); }
+.btn.small { min-width: auto; padding: 6px 12px; font-size: 13px; }
+.btn.danger:hover { border-color: #ff5c5c; color: #ff5c5c; }
+.danger-text { color: #ff5c5c; text-shadow: 0 0 10px rgba(255,80,80,0.6); }
+.ok-text { color: #6ce86c; text-shadow: 0 0 10px rgba(80,255,120,0.5); }
+.opt-row { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin: 10px 0; min-width: 260px; }
+.opt-row span { letter-spacing: 1px; }
+select#opt-language { background: #1a2028; color: #e8e8e8; border: 2px solid #4a5260; padding: 6px 10px; font-family: inherit; font-size: 14px; }
+.score-line { font-size: 18px; margin: 8px 0 18px; letter-spacing: 1px; color: #e8e8e8; }
+.stages-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 0 auto 16px; max-width: 360px; }
+.stages-grid button { cursor: pointer; background: #1a2028; color: #e8e8e8; border: 2px solid #4a5260; padding: 8px 0; font-family: inherit; font-size: 14px; }
+.stages-grid button:hover { border-color: #ffd23f; color: #ffd23f; }
+.scores-list { text-align: left; margin: 0 auto 16px; max-width: 320px; list-style: none; }
+.scores-list li { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px dashed #333; font-size: 14px; }
+.editor-grid { display: grid; grid-template-columns: repeat(13, 1fr); gap: 2px; margin: 0 auto 16px; max-width: 500px; }
+.editor-grid .cell { aspect-ratio: 1; border: 1px solid #2a2f36; background: #11161c; cursor: pointer; }
+.editor-tools { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin-bottom: 12px; }
+.editor-tools .tool.active { border-color: #ffd23f; color: #ffd23f; }
+.credits-body { white-space: pre-line; text-align: left; line-height: 1.8; margin-bottom: 16px; font-size: 13px; color: #b8c0c8; }
+.menu-foot { margin-top: 16px; font-size: 12px; color: #6a7a8a; letter-spacing: 1px; min-height: 18px; }
+
+/* Saved custom stages */
+.sub-title { font-size: 14px; color: #8fb3d9; letter-spacing: 2px; margin: 14px 0 8px; }
+.custom-list { list-style: none; text-align: left; max-width: 500px; margin: 0 auto; max-height: 30vh; overflow: auto; }
+.custom-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 2px; border-bottom: 1px dashed #333; font-size: 13px; }
+.custom-list li.empty { justify-content: center; color: #6a7a8a; border-bottom: none; }
+.custom-list .row-actions { display: flex; gap: 6px; flex-shrink: 0; }
+.custom-list button { cursor: pointer; background: #1a2028; color: #e8e8e8; border: 2px solid #4a5260; padding: 4px 10px; font-family: inherit; font-size: 12px; border-radius: 2px; }
+.custom-list button:hover { border-color: #ffd23f; color: #ffd23f; }
+.custom-list button.danger:hover { border-color: #ff5c5c; color: #ff5c5c; }
+
+/* Toast — deliberately outside #overlays so it shows on every screen */
+.toast {
+  position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 12px);
+  background: rgba(10,14,20,0.96); border: 2px solid #4a5260; color: #ffd23f;
+  padding: 9px 18px; font-size: 13px; letter-spacing: 1px; border-radius: 3px;
+  pointer-events: none; opacity: 0; transition: opacity .18s ease, transform .18s ease;
+  z-index: 50; max-width: 80vw; text-align: center;
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* Touch controls */
+#touch-controls {
+  position: fixed; bottom: 0; left: 0; right: 0; display: none;
+  padding: 12px 20px calc(12px + env(safe-area-inset-bottom));
+  justify-content: space-between; align-items: flex-end;
+  pointer-events: none;
+}
+#touch-controls.visible { display: flex; }
+.dpad { display: grid; grid-template-columns: repeat(3, 56px); grid-template-rows: repeat(3, 56px); gap: 4px; pointer-events: auto; }
+.tbtn {
+  background: rgba(255,255,255,0.08); border: 2px solid rgba(255,255,255,0.25);
+  color: #fff; font-size: 20px; border-radius: 8px; touch-action: none; font-family: inherit;
+}
+.tbtn:active { background: rgba(255,210,63,0.25); }
+.dpad .up { grid-column: 2; grid-row: 1; }
+.dpad .left { grid-column: 1; grid-row: 2; }
+.dpad .right { grid-column: 3; grid-row: 2; }
+.dpad .down { grid-column: 2; grid-row: 3; }
+.firepad { display: flex; align-items: center; gap: 12px; pointer-events: auto; }
+.firepad .tbtn { width: 72px; height: 72px; border-radius: 50%; font-size: 28px; background: rgba(255,80,80,0.15); border-color: rgba(255,120,120,0.5); }
+.firepad .tbtn.pause { width: 48px; height: 48px; font-size: 15px; background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.3); }
+@media (max-width: 600px) { canvas#game { border-width: 2px; } }
+/* Short landscape screens: keep the pad from eating the playfield. */
+@media (max-height: 480px) {
+  #touch-controls { padding: 6px 12px calc(6px + env(safe-area-inset-bottom)); }
+  .dpad { grid-template-columns: repeat(3, 44px); grid-template-rows: repeat(3, 44px); }
+  .firepad .tbtn { width: 58px; height: 58px; font-size: 22px; }
+  .firepad .tbtn.pause { width: 40px; height: 40px; font-size: 13px; }
+}

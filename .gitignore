@@ -1,0 +1,6 @@
+dist/
+node_modules/
+src-tauri/target/
+src-tauri/gen/
+icons/icon-1024.png
+.DS_Store

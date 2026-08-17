@@ -1,0 +1,11 @@
+/* Test runner: node tests/run.js [engine|audio|app|storage] */
+"use strict";
+var H = require("./harness");
+
+var only = process.argv[2];
+var suites = ["engine", "audio", "app", "soak"];
+
+suites.filter(function (s) { return !only || s === only; })
+      .forEach(function (s) { require("./" + s + ".test.js"); });
+
+process.exit(H.summary() ? 0 : 1);

@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#0d1117" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="description" content="坦克大战 Battle City 经典复刻 — 可在 Mac / Windows / iOS / Android 浏览器游玩" />
+<title>坦克大战 · Battle City</title>
+<link rel="manifest" href="manifest.json" />
+<link rel="icon" href="icons/icon-192.png" />
+<link rel="apple-touch-icon" href="icons/icon-192.png" />
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+<div id="stage">
+  <div id="wrap">
+    <canvas id="game" width="832" height="624"></canvas>
+
+    <div id="overlays">
+      <!-- Main menu -->
+      <div id="screen-menu" class="screen active">
+        <div class="panel">
+          <h1 class="logo" data-i18n="title">坦克大战</h1>
+          <div class="logo-sub" data-i18n="subtitle">BATTLE CITY</div>
+          <div class="menu-buttons">
+            <button class="btn" data-action="start1p" data-i18n="menu.start1p"></button>
+            <button class="btn" data-action="start2p" data-i18n="menu.start2p"></button>
+            <button class="btn" data-action="continue" data-i18n="menu.continue" id="btn-continue"></button>
+            <button class="btn" data-action="stageselect" data-i18n="menu.stageselect"></button>
+            <button class="btn" data-action="construction" data-i18n="menu.construction"></button>
+            <button class="btn" data-action="options" data-i18n="menu.options"></button>
+            <button class="btn" data-action="highscores" data-i18n="menu.highscores"></button>
+            <button class="btn" data-action="credits" data-i18n="menu.credits"></button>
+          </div>
+          <div class="menu-foot" id="save-indicator"></div>
+        </div>
+      </div>
+
+      <!-- Options -->
+      <div id="screen-options" class="screen">
+        <div class="panel">
+          <h2 data-i18n="options.title"></h2>
+          <div class="opt-row">
+            <span data-i18n="options.language"></span>
+            <select id="opt-language">
+              <option value="zh-CN">简体中文</option>
+              <option value="en-US">English</option>
+            </select>
+          </div>
+          <div class="opt-row">
+            <span data-i18n="options.sound"></span>
+            <button class="btn small" data-action="toggle-sound" id="opt-sound"></button>
+          </div>
+          <div class="opt-row">
+            <span data-i18n="options.music"></span>
+            <button class="btn small" data-action="toggle-music" id="opt-music"></button>
+          </div>
+          <div class="opt-row">
+            <span data-i18n="options.autosave"></span>
+            <button class="btn small" data-action="toggle-autosave" id="opt-autosave"></button>
+          </div>
+          <div class="menu-buttons">
+            <button class="btn" data-action="export" data-i18n="options.export"></button>
+            <button class="btn" data-action="import" data-i18n="options.import"></button>
+            <button class="btn danger" data-action="clearsave" data-i18n="options.clearsave"></button>
+            <button class="btn" data-action="back-menu" data-i18n="options.back"></button>
+          </div>
+          <input type="file" id="import-file" accept=".json,application/json" style="display:none" />
+        </div>
+      </div>
+
+      <!-- Stage select -->
+      <div id="screen-stages" class="screen">
+        <div class="panel">
+          <h2 data-i18n="stages.title"></h2>
+          <div id="stages-grid" class="stages-grid"></div>
+          <button class="btn" data-action="back-menu" data-i18n="stages.back"></button>
+        </div>
+      </div>
+
+      <!-- High scores -->
+      <div id="screen-highscores" class="screen">
+        <div class="panel">
+          <h2 data-i18n="highscores.title"></h2>
+          <ol id="highscores-list" class="scores-list"></ol>
+          <button class="btn" data-action="back-menu" data-i18n="highscores.back"></button>
+        </div>
+      </div>
+
+      <!-- Construction / level editor -->
+      <div id="screen-construction" class="screen">
+        <div class="panel wide">
+          <h2 data-i18n="construction.title"></h2>
+          <div class="editor-tools">
+            <button class="btn small tool" data-tool="0" data-i18n="construction.empty"></button>
+            <button class="btn small tool" data-tool="1" data-i18n="construction.brick"></button>
+            <button class="btn small tool" data-tool="2" data-i18n="construction.steel"></button>
+            <button class="btn small tool" data-tool="3" data-i18n="construction.water"></button>
+            <button class="btn small tool" data-tool="4" data-i18n="construction.tree"></button>
+            <button class="btn small tool" data-tool="5" data-i18n="construction.ice"></button>
+          </div>
+          <div id="editor-grid" class="editor-grid"></div>
+          <div class="menu-buttons">
+            <button class="btn" data-action="editor-play" data-i18n="construction.play"></button>
+            <button class="btn" data-action="editor-save" data-i18n="construction.save"></button>
+            <button class="btn" data-action="editor-clear" data-i18n="construction.clear"></button>
+            <button class="btn" data-action="back-menu" data-i18n="construction.back"></button>
+          </div>
+          <h3 class="sub-title" data-i18n="construction.saved"></h3>
+          <ul id="custom-levels" class="custom-list"></ul>
+        </div>
+      </div>
+
+      <!-- Pause -->
+      <div id="screen-pause" class="screen">
+        <div class="panel">
+          <h2 data-i18n="pause.title"></h2>
+          <div class="menu-buttons">
+            <button class="btn" data-action="resume" data-i18n="pause.resume"></button>
+            <button class="btn" data-action="restart" data-i18n="pause.restart"></button>
+            <button class="btn" data-action="savequit" data-i18n="pause.savequit"></button>
+            <button class="btn" data-action="options" data-i18n="pause.options"></button>
+            <button class="btn" data-action="quit" data-i18n="pause.quit"></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Game over -->
+      <div id="screen-gameover" class="screen">
+        <div class="panel">
+          <h2 class="danger-text" data-i18n="gameover.title"></h2>
+          <div id="gameover-score" class="score-line"></div>
+          <div class="menu-buttons">
+            <button class="btn" data-action="restart" data-i18n="gameover.restart"></button>
+            <button class="btn" data-action="quit" data-i18n="gameover.quit"></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Stage clear -->
+      <div id="screen-stageclear" class="screen">
+        <div class="panel">
+          <h2 class="ok-text" data-i18n="stageclear.title"></h2>
+          <div id="stageclear-info" class="score-line"></div>
+          <div class="menu-buttons">
+            <button class="btn" data-action="nextstage" data-i18n="stageclear.next"></button>
+            <button class="btn" data-action="quit" data-i18n="stageclear.quit"></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Credits -->
+      <div id="screen-credits" class="screen">
+        <div class="panel">
+          <h2 data-i18n="credits.title"></h2>
+          <p class="credits-body" data-i18n="credits.body"></p>
+          <button class="btn" data-action="back-menu" data-i18n="credits.back"></button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Toast lives outside #overlays so it is visible on every screen, not just the menu -->
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<!-- Touch controls -->
+<div id="touch-controls">
+  <div class="dpad">
+    <button class="tbtn up" data-key="up">▲</button>
+    <button class="tbtn left" data-key="left">◀</button>
+    <button class="tbtn right" data-key="right">▶</button>
+    <button class="tbtn down" data-key="down">▼</button>
+  </div>
+  <div class="firepad">
+    <button class="tbtn pause" data-action="pause">❚❚</button>
+    <button class="tbtn fire" data-key="fire">●</button>
+  </div>
+</div>
+
+
+<script>
+// Only meaningful for the web build. Tauri serves the app from
+// tauri://localhost (or http://tauri.localhost on Windows), where a service
+// worker is both unnecessary and unsupported.
+(function () {
+  var isTauri = location.hostname === "tauri.localhost" || location.protocol === "tauri:";
+  if (isTauri || !('serviceWorker' in navigator)) return;
+  if (location.protocol.indexOf('http') !== 0) return;
+  window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+})();
+</script>
+<script src="js/i18n.js"></script>
+<script src="js/storage.js"></script>
+<script src="js/sprites.js"></script>
+<script src="js/levels.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/game.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

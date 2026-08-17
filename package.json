@@ -1,0 +1,19 @@
+{
+  "name": "tankwar",
+  "version": "1.0.0",
+  "private": true,
+  "description": "坦克大战 · Battle City 复刻版",
+  "scripts": {
+    "test": "node tests/run.js",
+    "dist": "node scripts/build-dist.js app",
+    "dist:web": "node scripts/build-dist.js web",
+    "serve": "node scripts/build-dist.js web && cd dist && python3 -m http.server 8000",
+    "tauri": "tauri",
+    "dev": "npm run dist && tauri dev",
+    "build:app": "npm run dist && tauri build",
+    "icons": "tauri icon icons/icon-1024.png"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}

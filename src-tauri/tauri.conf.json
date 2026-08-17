@@ -1,0 +1,52 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "TankWar",
+  "version": "1.0.0",
+  "identifier": "com.tankwar.battlecity",
+  "build": {
+    "frontendDist": "../dist",
+    "beforeDevCommand": "node scripts/build-dist.js app",
+    "beforeBuildCommand": "node scripts/build-dist.js app"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "坦克大战 · Battle City",
+        "width": 1060,
+        "height": 830,
+        "minWidth": 640,
+        "minHeight": 500,
+        "resizable": true,
+        "fullscreen": false,
+        "center": true,
+        "backgroundColor": "#05070a"
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["app", "dmg", "nsis"],
+    "category": "Game",
+    "shortDescription": "Battle City 复刻版",
+    "longDescription": "从零复刻的经典 FC 游戏《坦克大战》(Battle City / Tank 1990)。",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "macOS": {
+      "minimumSystemVersion": "10.15"
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    }
+  }
+}
