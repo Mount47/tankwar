@@ -128,11 +128,14 @@ npm run serve        # http://localhost:8000
 引擎、音频、UI 三层都可以在 Node 里无头跑，不需要浏览器、不需要 `npm install`：
 
 ```bash
-node tests/run.js            # 全部
-node tests/run.js engine     # 只跑引擎（移动 / 碰撞 / 子弹 / 道具）
+node tests/run.js            # 全部（145 项）
+node tests/run.js levels     # 每一关都可通关（出生点能抵达基地）
+node tests/run.js engine     # 移动 / 碰撞 / 复活 / 道具 / 冰面
+node tests/run.js combat     # 子弹对撞 / 命中特效 / 敌军分级
 node tests/run.js audio      # 音频状态机与自动播放策略
 node tests/run.js app        # 菜单 / 输入 / 存档（跑在自带的迷你 DOM 上）
-node tests/run.js soak       # 随机长跑，校验不变量
+node tests/run.js saves      # 10 格存档的读写、覆盖、删除
+node tests/run.js soak       # 随机长跑 × 6 关，校验不变量
 ```
 
 `tests/dom.js` 是一个仅覆盖本项目用法的极简 DOM + HTML 解析器，让 `js/main.js` 可以脱离浏览器被测试。
