@@ -1,6 +1,6 @@
 {
   "name": "tankwar",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "坦克大战 · Battle City 复刻版",
   "scripts": {

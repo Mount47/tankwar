@@ -27,6 +27,12 @@ jobs:
     runs-on: ${{ matrix.platform }}
     name: ${{ matrix.name }}
 
+    # tauri-action creates a GitHub Release and uploads the installers to it.
+    # The default token is read-only, so without this the build succeeds and
+    # then the release step fails with 403.
+    permissions:
+      contents: write
+
     steps:
       - uses: actions/checkout@v4
 
@@ -38,25 +44,26 @@ jobs:
         with:
           targets: ${{ matrix.target }}
 
-      - uses: swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@v2
         with:
           workspaces: ./src-tauri -> target
+          key: ${{ matrix.target }}
 
       - name: Run tests
         run: node tests/run.js
 
       - name: Install CLI
-        run: npm install
+        run: npm ci || npm install
 
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           args: --target ${{ matrix.target }}
-          tagName: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+          tagName: ${{ github.ref_name }}
           releaseName: "坦克大战 ${{ github.ref_name }}"
           releaseBody: "双击安装即可游玩，无需浏览器。"
-          releaseDraft: true
+          releaseDraft: false
 
       - uses: actions/upload-artifact@v4
         with:
