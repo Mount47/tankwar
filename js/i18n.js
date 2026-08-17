@@ -6,6 +6,7 @@
     "menu.start1p": "单人游戏",
     "menu.start2p": "双人合作",
     "menu.continue": "继续游戏",
+    "menu.saves": "存档管理",
     "menu.stageselect": "选择关卡",
     "menu.construction": "关卡编辑器",
     "menu.options": "设置",
@@ -41,6 +42,7 @@
     "construction.nolevels": "暂无自定义关卡",
     "pause.title": "暂停",
     "pause.resume": "继续",
+    "pause.saves": "存档",
     "pause.restart": "重新开始",
     "pause.savequit": "保存并退出",
     "pause.options": "设置",
@@ -73,7 +75,25 @@
     "best": "最佳",
     "editorSaved": "自定义关卡已保存",
     "editorCleared": "已清空",
-    "customStage": "自定义关卡"
+    "customStage": "自定义关卡",
+    "saves.title": "存档（10 格）",
+    "saves.back": "返回",
+    "saves.empty": "空存档位",
+    "saves.save": "保存",
+    "saves.load": "读取",
+    "saves.delete": "删除",
+    "saves.hintMenu": "点「读取」载入存档，或删除不需要的格子",
+    "saves.hintPause": "点任意一格保存当前进度，已有存档会被覆盖",
+    "saves.savedTo": "已保存到第 {n} 格",
+    "saves.loadedFrom": "已读取第 {n} 格",
+    "saves.deleted": "已删除第 {n} 格",
+    "saves.confirmOverwrite": "覆盖第 {n} 格的存档？",
+    "saves.confirmDelete": "删除第 {n} 格的存档？",
+    "saves.noCustom": "自定义关卡无法存档",
+    "saves.slotLabel": "第 {n} 格",
+    "saves.lives": "命",
+    "saves.players1": "单人",
+    "saves.players2": "双人"
   };
   var en = {
     title: "BATTLE CITY",
@@ -81,6 +101,7 @@
     "menu.start1p": "1 PLAYER",
     "menu.start2p": "2 PLAYERS",
     "menu.continue": "CONTINUE",
+    "menu.saves": "SAVE SLOTS",
     "menu.stageselect": "STAGE SELECT",
     "menu.construction": "CONSTRUCTION",
     "menu.options": "OPTIONS",
@@ -116,6 +137,7 @@
     "construction.nolevels": "NO CUSTOM STAGES YET",
     "pause.title": "PAUSED",
     "pause.resume": "RESUME",
+    "pause.saves": "SAVE SLOTS",
     "pause.restart": "RESTART",
     "pause.savequit": "SAVE & QUIT",
     "pause.options": "OPTIONS",
@@ -148,7 +170,25 @@
     "best": "BEST",
     "editorSaved": "Custom stage saved",
     "editorCleared": "Cleared",
-    "customStage": "CUSTOM STAGE"
+    "customStage": "CUSTOM STAGE",
+    "saves.title": "SAVE SLOTS (10)",
+    "saves.back": "BACK",
+    "saves.empty": "EMPTY",
+    "saves.save": "SAVE",
+    "saves.load": "LOAD",
+    "saves.delete": "DELETE",
+    "saves.hintMenu": "Load a slot, or delete one you no longer need",
+    "saves.hintPause": "Pick a slot to store the current run — occupied slots are overwritten",
+    "saves.savedTo": "Saved to slot {n}",
+    "saves.loadedFrom": "Loaded slot {n}",
+    "saves.deleted": "Slot {n} deleted",
+    "saves.confirmOverwrite": "Overwrite slot {n}?",
+    "saves.confirmDelete": "Delete slot {n}?",
+    "saves.noCustom": "Custom stages cannot be saved",
+    "saves.slotLabel": "SLOT {n}",
+    "saves.lives": "LIVES",
+    "saves.players1": "1P",
+    "saves.players2": "2P"
   };
   window.I18N = { "zh-CN": zh, "en-US": en };
   var lang = "zh-CN";
@@ -159,5 +199,13 @@
     if (d && d[key] !== undefined) return d[key];
     if (zh[key] !== undefined) return zh[key];
     return key;
+  };
+  // T with {placeholder} substitution, e.g. TF("saves.savedTo", { n: 3 }).
+  window.TF = function (key, vars) {
+    var s = window.T(key);
+    if (!vars) return s;
+    return s.replace(/\{(\w+)\}/g, function (m, k) {
+      return vars[k] === undefined ? m : String(vars[k]);
+    });
   };
 })();

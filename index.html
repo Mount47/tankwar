@@ -28,6 +28,7 @@
             <button class="btn" data-action="start1p" data-i18n="menu.start1p"></button>
             <button class="btn" data-action="start2p" data-i18n="menu.start2p"></button>
             <button class="btn" data-action="continue" data-i18n="menu.continue" id="btn-continue"></button>
+            <button class="btn" data-action="saves" data-i18n="menu.saves"></button>
             <button class="btn" data-action="stageselect" data-i18n="menu.stageselect"></button>
             <button class="btn" data-action="construction" data-i18n="menu.construction"></button>
             <button class="btn" data-action="options" data-i18n="menu.options"></button>
@@ -89,6 +90,16 @@
         </div>
       </div>
 
+      <!-- Save slots -->
+      <div id="screen-saves" class="screen">
+        <div class="panel wide">
+          <h2 data-i18n="saves.title"></h2>
+          <div class="saves-hint" id="saves-hint"></div>
+          <ol id="slots-list" class="slots-list"></ol>
+          <button class="btn" data-action="back-menu" data-i18n="saves.back"></button>
+        </div>
+      </div>
+
       <!-- Construction / level editor -->
       <div id="screen-construction" class="screen">
         <div class="panel wide">
@@ -119,6 +130,7 @@
           <h2 data-i18n="pause.title"></h2>
           <div class="menu-buttons">
             <button class="btn" data-action="resume" data-i18n="pause.resume"></button>
+            <button class="btn" data-action="saves" data-i18n="pause.saves"></button>
             <button class="btn" data-action="restart" data-i18n="pause.restart"></button>
             <button class="btn" data-action="savequit" data-i18n="pause.savequit"></button>
             <button class="btn" data-action="options" data-i18n="pause.options"></button>

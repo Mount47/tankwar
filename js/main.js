@@ -57,21 +57,27 @@
   // ---------- persistence helpers ----------
   function hiScore() { return Math.max(game.hiScore || 0, Storage.getHiScore()); }
 
-  function saveProgress(stageOverride) {
-    if (!settings.autosave) return;
-    // A map being play-tested from the editor is a one-off; letting it into the
-    // save slot would make "Continue" resume a custom run on a built-in stage.
-    if (game.mode === "custom") return;
+  // One description of "where the run is right now", shared by the autosave and
+  // the manual slots.
+  function snapshot(stageOverride) {
     var lives = [], upgrades = [];
     for (var i = 0; i < game.players.length; i++) {
       lives.push(game.players[i].lives);
       upgrades.push(game.players[i].upgrade);
     }
-    Storage.saveProgress({
+    return {
       version: 1, mode: game.mode, players: game.playersCount,
       stage: stageOverride || game.stage, score: game.score, hiScore: hiScore(),
-      lives: lives, upgrades: upgrades
-    });
+      lives: lives, upgrades: upgrades, date: Date.now()
+    };
+  }
+
+  function saveProgress(stageOverride) {
+    if (!settings.autosave) return;
+    // A map being play-tested from the editor is a one-off; letting it into the
+    // save slot would make "Continue" resume a custom run on a built-in stage.
+    if (game.mode === "custom") return;
+    Storage.saveProgress(snapshot(stageOverride));
   }
 
   function updateMenuIndicators() {
@@ -263,6 +269,115 @@
     }
   }
 
+  // ---------- save slots ----------
+  // Ten manual, overwritable slots, separate from the single autosave behind
+  // "Continue". Opened from the main menu (load/delete) or from the pause menu
+  // (where saving is also possible).
+  function openSaves(from) {
+    returnScreen = from || "menu";
+    renderSlots();
+    show("saves");
+  }
+
+  function canSaveNow() {
+    return (appState === "paused" || appState === "playing") && game.mode !== "custom";
+  }
+
+  function slotSummary(slot) {
+    var parts = [T(slot.players === 2 ? "saves.players2" : "saves.players1")];
+    parts.push(T("stageWord") + slot.stage + T("stageWord2"));
+    parts.push(T("hud.score") + " " + slot.score);
+    var lives = (slot.lives || []).join("/");
+    if (lives) parts.push(T("saves.lives") + " " + lives);
+    return parts.join(" · ");
+  }
+
+  function renderSlots() {
+    var list = document.getElementById("slots-list");
+    if (!list) return;
+    var hint = document.getElementById("saves-hint");
+    if (hint) hint.textContent = T(canSaveNow() ? "saves.hintPause" : "saves.hintMenu");
+    list.innerHTML = "";
+    var slots = Storage.getSlots();
+    for (var i = 0; i < slots.length; i++) {
+      (function (idx, slot) {
+        var li = document.createElement("li");
+        if (!slot) li.className = "empty-slot";
+
+        var label = document.createElement("span");
+        label.className = "slot-label";
+        label.textContent = TF("saves.slotLabel", { n: idx + 1 });
+        li.appendChild(label);
+
+        var info = document.createElement("span");
+        info.className = "slot-info";
+        if (slot) {
+          var d = new Date(slot.date);
+          var when = (isNaN(d.getTime()) || !slot.date) ? "" :
+            (d.getMonth() + 1) + "/" + d.getDate() + " " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+          info.textContent = slotSummary(slot) + (when ? "  ·  " + when : "");
+        } else {
+          info.textContent = T("saves.empty");
+        }
+        li.appendChild(info);
+
+        var acts = document.createElement("span");
+        acts.className = "row-actions";
+        if (canSaveNow()) acts.appendChild(slotButton("data-slot-save", idx, T("saves.save"), "btn small"));
+        if (slot) {
+          acts.appendChild(slotButton("data-slot-load", idx, T("saves.load"), "btn small"));
+          acts.appendChild(slotButton("data-slot-del", idx, T("saves.delete"), "btn small danger"));
+        }
+        li.appendChild(acts);
+        list.appendChild(li);
+      })(i, slots[i]);
+    }
+  }
+
+  function slotButton(attr, index, label, cls) {
+    var b = document.createElement("button");
+    b.className = cls;
+    b.setAttribute(attr, String(index));
+    b.textContent = label;
+    return b;
+  }
+
+  function handleSlotClick(el) {
+    var n, idx;
+    if (el.hasAttribute("data-slot-save")) {
+      idx = parseInt(el.getAttribute("data-slot-save"), 10);
+      n = idx + 1;
+      if (!canSaveNow()) { toast(T("saves.noCustom")); return; }
+      var existing = Storage.getSlots()[idx];
+      if (existing && !window.confirm(TF("saves.confirmOverwrite", { n: n }))) return;
+      Storage.saveSlot(idx, snapshot());
+      renderSlots();
+      toast(TF("saves.savedTo", { n: n }));
+      return;
+    }
+    if (el.hasAttribute("data-slot-load")) {
+      idx = parseInt(el.getAttribute("data-slot-load"), 10);
+      n = idx + 1;
+      var slot = Storage.getSlots()[idx];
+      if (!slot) { toast(T("nosave")); return; }
+      startGame({
+        mode: "classic", players: slot.players, stage: slot.stage,
+        score: slot.score, hiScore: Math.max(slot.hiScore || 0, Storage.getHiScore()),
+        lives: slot.lives, upgrades: slot.upgrades
+      });
+      toast(TF("saves.loadedFrom", { n: n }));
+      return;
+    }
+    if (el.hasAttribute("data-slot-del")) {
+      idx = parseInt(el.getAttribute("data-slot-del"), 10);
+      n = idx + 1;
+      if (!window.confirm(TF("saves.confirmDelete", { n: n }))) return;
+      Storage.clearSlot(idx);
+      renderSlots();
+      toast(TF("saves.deleted", { n: n }));
+    }
+  }
+
   // ---------- construction editor ----------
   var CODE_TO_CHAR = [".", "B", "S", "W", "T", "I"];
   var CHAR_TO_CODE = { ".": 0, "B": 1, "S": 2, "W": 3, "T": 4, "I": 5 };
@@ -389,12 +504,17 @@
         break;
       }
       case "stageselect": buildStages(); show("stages"); break;
+      case "saves": openSaves(appState === "paused" ? "pause" : "menu"); break;
       case "construction": buildEditor(); show("construction"); break;
       case "options": openOptions(appState === "paused" ? "pause" : "menu"); break;
       case "highscores": renderHighScores(); show("highscores"); break;
       case "credits": show("credits"); break;
       case "back-menu": {
-        if (document.getElementById("screen-options").classList.contains("active") && returnScreen) show(returnScreen);
+        // Options and the save screen are reachable from both the main menu and
+        // the pause menu, so they return to wherever they were opened from.
+        var overlay = document.getElementById("screen-options").classList.contains("active") ||
+                      document.getElementById("screen-saves").classList.contains("active");
+        if (overlay && returnScreen) show(returnScreen);
         else show("menu");
         updateMenuIndicators();
         break;
@@ -411,7 +531,7 @@
           SFX.setEnabled(settings.sound); SFX.setMusicEnabled(settings.music);
           setLang(settings.language);
           game.hiScore = 0;
-          applyI18n(); refreshOptionUI(); updateMenuIndicators(); renderCustomLevels();
+          applyI18n(); refreshOptionUI(); updateMenuIndicators(); renderCustomLevels(); renderSlots();
           toast(T("saved"));
         }
         break;
@@ -456,6 +576,8 @@
     if (!ev.target || !ev.target.closest) return;
     var btn = ev.target.closest("[data-action]");
     if (btn) { handleAction(btn.getAttribute("data-action")); return; }
+    var slot = ev.target.closest("[data-slot-save], [data-slot-load], [data-slot-del]");
+    if (slot) { handleSlotClick(slot); return; }
     var row = ev.target.closest("[data-custom-load], [data-custom-play], [data-custom-del]");
     if (row) { handleCustomLevelClick(row); return; }
     var tool = ev.target.closest("[data-tool]");
@@ -469,6 +591,7 @@
     applyI18n();
     refreshOptionUI();
     renderCustomLevels();
+    renderSlots();
     updateMenuIndicators();
   });
 
@@ -487,6 +610,7 @@
         refreshOptionUI();
         updateMenuIndicators();
         renderCustomLevels();
+        renderSlots();
         toast(T("loaded"));
       }
     });

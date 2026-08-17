@@ -45,7 +45,8 @@
       score: Math.max(0, num(p.score, 0)),
       hiScore: Math.max(0, num(p.hiScore, 0)),
       lives: lives,
-      upgrades: Array.isArray(p.upgrades) ? p.upgrades.slice(0, 2).map(function (n) { return Math.min(3, Math.max(0, Math.round(num(n, 0)))); }) : []
+      upgrades: Array.isArray(p.upgrades) ? p.upgrades.slice(0, 2).map(function (n) { return Math.min(3, Math.max(0, Math.round(num(n, 0)))); }) : [],
+      date: Math.max(0, num(p.date, 0))
     };
   }
   function cleanLevels(list) {
@@ -62,7 +63,21 @@
     }).filter(Boolean).slice(0, 50);
   }
 
+  // Ten numbered, overwritable manual save slots. Independent of the single
+  // autosave that powers "Continue".
+  var SLOT_COUNT = 10;
+  function cleanSlots(list) {
+    var out = [];
+    for (var i = 0; i < SLOT_COUNT; i++) {
+      var raw = Array.isArray(list) ? list[i] : null;
+      out.push(raw ? cleanProgress(raw) : null);
+    }
+    return out;
+  }
+
   var Storage = {
+    SLOT_COUNT: SLOT_COUNT,
+
     getSettings: function () { return cleanSettings(get("settings", null)); },
     saveSettings: function (s) { set("settings", cleanSettings(s)); },
 
@@ -88,7 +103,26 @@
     getCustomLevels: function () { return cleanLevels(get("customlevels", [])); },
     saveCustomLevels: function (l) { set("customlevels", cleanLevels(l)); },
 
-    clearAll: function () { remove("settings"); remove("highscores"); remove("hiscore"); remove("progress"); remove("customlevels"); },
+    getSlots: function () { return cleanSlots(get("slots", [])); },
+    saveSlot: function (i, data) {
+      if (!(i >= 0 && i < SLOT_COUNT)) return null;
+      var p = cleanProgress(data);
+      if (!p) return null;
+      if (!p.date) p.date = Date.now();
+      var slots = this.getSlots();
+      slots[i] = p;
+      set("slots", slots);
+      return slots;
+    },
+    clearSlot: function (i) {
+      if (!(i >= 0 && i < SLOT_COUNT)) return null;
+      var slots = this.getSlots();
+      slots[i] = null;
+      set("slots", slots);
+      return slots;
+    },
+
+    clearAll: function () { remove("settings"); remove("highscores"); remove("hiscore"); remove("progress"); remove("customlevels"); remove("slots"); },
 
     exportSave: function () {
       var data = {
@@ -98,6 +132,7 @@
         highscores: this.getHighScores(),
         hiscore: this.getHiScore(),
         progress: this.getProgress(),
+        slots: this.getSlots(),
         customlevels: this.getCustomLevels()
       };
       try {
@@ -119,7 +154,7 @@
         try { data = JSON.parse(reader.result); }
         catch (e) { cb(e); return; }
         if (!data || typeof data !== "object" || Array.isArray(data)) { cb(new Error("not a save file")); return; }
-        var known = ["settings", "highscores", "progress", "customlevels", "hiscore"];
+        var known = ["settings", "highscores", "progress", "customlevels", "hiscore", "slots"];
         var hasAny = known.some(function (k) { return data[k] !== undefined; });
         if (!hasAny) { cb(new Error("not a save file")); return; }
         if (data.settings !== undefined) set("settings", cleanSettings(data.settings));
@@ -130,6 +165,7 @@
           if (p) set("progress", p); else remove("progress");
         }
         if (data.customlevels !== undefined) set("customlevels", cleanLevels(data.customlevels));
+        if (data.slots !== undefined) set("slots", cleanSlots(data.slots));
         cb(null, data);
       };
       reader.onerror = function () { cb(new Error("read error")); };

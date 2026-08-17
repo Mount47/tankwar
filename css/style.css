@@ -79,6 +79,31 @@ select#opt-language { background: #1a2028; color: #e8e8e8; border: 2px solid #4a
 .credits-body { white-space: pre-line; text-align: left; line-height: 1.8; margin-bottom: 16px; font-size: 13px; color: #b8c0c8; }
 .menu-foot { margin-top: 16px; font-size: 12px; color: #6a7a8a; letter-spacing: 1px; min-height: 18px; }
 
+/* Save slots */
+.saves-hint { font-size: 12px; color: #8fb3d9; margin-bottom: 12px; letter-spacing: 1px; }
+.slots-list { list-style: none; text-align: left; margin: 0 auto 16px; max-width: 560px; max-height: 52vh; overflow: auto; }
+.slots-list li {
+  display: flex; align-items: center; gap: 10px;
+  padding: 7px 4px; border-bottom: 1px dashed #333; font-size: 13px;
+}
+.slots-list li.empty-slot .slot-info { color: #5a6470; font-style: italic; }
+.slots-list .slot-label { color: #ffd23f; letter-spacing: 1px; white-space: nowrap; flex-shrink: 0; min-width: 74px; }
+.slots-list .slot-info { flex: 1; color: #b8c0c8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.slots-list .row-actions { display: flex; gap: 6px; flex-shrink: 0; }
+.slots-list button {
+  cursor: pointer; background: #1a2028; color: #e8e8e8; border: 2px solid #4a5260;
+  padding: 4px 10px; font-family: inherit; font-size: 12px; border-radius: 2px;
+}
+.slots-list button:hover { border-color: #ffd23f; color: #ffd23f; }
+.slots-list button.danger:hover { border-color: #ff5c5c; color: #ff5c5c; }
+/* Narrow screens: stack the row so the buttons stay reachable with a thumb. */
+@media (max-width: 560px) {
+  .slots-list li { flex-wrap: wrap; }
+  .slots-list .slot-info { flex-basis: 100%; order: 3; white-space: normal; }
+  .slots-list .row-actions { margin-left: auto; }
+  .slots-list button { padding: 7px 12px; }
+}
+
 /* Saved custom stages */
 .sub-title { font-size: 14px; color: #8fb3d9; letter-spacing: 2px; margin: 14px 0 8px; }
 .custom-list { list-style: none; text-align: left; max-width: 500px; margin: 0 auto; max-height: 30vh; overflow: auto; }
