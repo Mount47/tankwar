@@ -107,18 +107,57 @@ function baseSandbox(extra) {
   return sb;
 }
 
-/* Engine only: Levels + Game, with a recording SFX stub. */
+/* Engine only: Levels + Game, with recording stubs for its collaborators. */
 function loadEngine() {
+  var drawn = [];
   var sb = baseSandbox({
     SFX: {
       calls: [],
       play: function (n) { this.calls.push(n); },
       ensure: function () {}, startMusic: function () {}, stopMusic: function () {}
-    }
+    },
+    // Enough of the sprite module for render paths to run and be observed.
+    Sprites: (function () {
+      var sets = {};
+      ["player", "player2", "basic", "fast", "power", "armor", "bonus"].forEach(function (k) {
+        sets[k] = [[k + ":0:0", k + ":0:1", k + ":0:2", k + ":0:3"], [k + ":1:0", k + ":1:1", k + ":1:2", k + ":1:3"]];
+      });
+      return {
+        drawn: drawn,
+        TANK_FRAMES: sets.basic,
+        TANK_SETS: sets,
+        PALETTES: new Proxy({}, { get: function (t, k) { return { __pal: String(k) }; } }),
+        EXPLOSION: ["e0", "e1", "e2", "e3"],
+        SPARK: ["s0", "s1", "s2"],
+        EXPLOSION_PAL: { __pal: "explosion" },
+        BRICK: "brick", STEEL: "steel", WATER: ["w0", "w1"], TREE: "tree", ICE: "ice",
+        EAGLE: "eagle", EAGLE_DEAD: "eagle_dead", BULLETS: ["b0", "b1", "b2", "b3"],
+        POWERUPS: new Proxy({}, { get: function (t, k) { return "pu:" + String(k); } }),
+        draw: function (ctx, sprite, x, y, scale, palette) {
+          drawn.push({ sprite: sprite, x: x, y: y, scale: scale, palette: palette && palette.__pal });
+        },
+        drawText: function () {}
+      };
+    })(),
+    T: function (k) { return k; }
   });
   vm.runInContext(src("js/levels.js"), sb, { filename: "levels.js" });
   vm.runInContext(src("js/game.js"), sb, { filename: "game.js" });
+  sb._drawn = drawn;
   return sb;
+}
+
+/* The real sprite module, with a canvas stub so the atlas can be built. */
+function loadSprites() {
+  var sb = baseSandbox({
+    document: {
+      createElement: function () {
+        return attachCanvas({ width: 0, height: 0 });
+      }
+    }
+  });
+  vm.runInContext(src("js/sprites.js"), sb, { filename: "sprites.js" });
+  return sb.Sprites;
 }
 
 /* Fresh game already started on a blank field — handy for isolating physics. */
@@ -292,6 +331,6 @@ baseSandbox = function (extra) {
 
 module.exports = {
   group: group, test: test, ok: ok, eq: eq, near: near, fail: fail, summary: summary,
-  loadEngine: loadEngine, blankGame: blankGame, loadAudio: loadAudio, loadApp: loadApp,
+  loadEngine: loadEngine, loadSprites: loadSprites, blankGame: blankGame, loadAudio: loadAudio, loadApp: loadApp,
   makeEvent: dom.makeEvent, src: src, ROOT: ROOT
 };

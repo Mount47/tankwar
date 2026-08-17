@@ -6,12 +6,15 @@
   var DIRS = [{ x: 0, y: -1 }, { x: 1, y: 0 }, { x: 0, y: 1 }, { x: -1, y: 0 }];
   var CELL = { EMPTY: 0, BRICK: 1, STEEL: 2, WATER: 3, TREE: 4, ICE: 5 };
 
+  // Four enemy classes with clearly separated roles, as in the original:
+  // a plain scout, a sprinter, a gun tank that fires fast and often, and a
+  // four-hit heavy. Each has its own silhouette in sprites.js.
   var TYPES = {
-    basic: { speed: 48, hp: 1, score: 100, palette: "basic", shootInterval: 2.2 },
-    fast:  { speed: 96, hp: 1, score: 200, palette: "fast",  shootInterval: 2.0 },
-    power: { speed: 60, hp: 1, score: 300, palette: "power", shootInterval: 1.1 },
-    armor: { speed: 40, hp: 4, score: 400, palette: "armor", shootInterval: 2.4 },
-    bonus: { speed: 60, hp: 1, score: 500, palette: "bonusA", shootInterval: 1.6 }
+    basic: { speed: 45,  hp: 1, score: 100, palette: "basic",  shootInterval: 2.4, bulletSpeed: 180 },
+    fast:  { speed: 105, hp: 1, score: 200, palette: "fast",   shootInterval: 2.0, bulletSpeed: 180 },
+    power: { speed: 60,  hp: 1, score: 300, palette: "power",  shootInterval: 1.0, bulletSpeed: 265 },
+    armor: { speed: 42,  hp: 4, score: 400, palette: "armor4", shootInterval: 2.2, bulletSpeed: 190 },
+    bonus: { speed: 60,  hp: 1, score: 500, palette: "bonusA", shootInterval: 1.6, bulletSpeed: 180 }
   };
 
   var PLAYER_SPEED = 96;
@@ -31,6 +34,9 @@
   var ICE_SLIDE = 0.35;
   // Lives drawn as tank icons in the HUD before falling back to "x N".
   var LIVES_ICON_MAX = 10;
+  // Hit-effect lifetimes. Short and punchy — the old blast lingered 0.6s.
+  var EXPLOSION_TANK = 0.36;
+  var EXPLOSION_SPARK = 0.15;
 
   // Stable objects so the sprite atlas can cache by identity.
   var BULLET_PAL_PLAYER = { P: "#ffffff" };
@@ -110,7 +116,7 @@
       var t = TYPES[type];
       return {
         type: type, x: x, y: 0, dir: DOWN, moveDir: DOWN, speed: t.speed, hp: t.hp, maxHp: t.hp,
-        score: t.score, palette: t.palette, shootInterval: t.shootInterval,
+        score: t.score, palette: t.palette, shootInterval: t.shootInterval, bulletSpeed: t.bulletSpeed,
         turnTimer: 1 + Math.random() * 2, shootTimer: 0.5 + Math.random() * 1.5,
         iceDir: -1, iceTimer: 0,
         spawning: true, spawnTimer: 1.0, alive: true, moved: false
@@ -286,7 +292,7 @@
         var t = blockers[i];
         if (this.enemies.indexOf(t) < 0) continue;
         t.alive = false;
-        this.explosions.push({ x: t.x, y: t.y, frame: 0, big: true });
+        this.explode(t.x + 8, t.y + 8, "tank");
       }
       SFX.play("explosion");
       this.respawnPlayer(p);
@@ -371,25 +377,56 @@
       var dx = DIRS[e.dir].x, dy = DIRS[e.dir].y;
       var sx = e.x + 4 + dx * 10, sy = e.y + 4 + dy * 10;
       var vertical = (e.dir === UP || e.dir === DOWN);
-      var speed = e.type === "power" ? 240 : ENEMY_BULLET_SPEED;
-      this.bullets.push(this.makeBullet(sx, sy, e.dir, speed, "enemy", 0, vertical ? e.x : e.y));
+      this.bullets.push(this.makeBullet(sx, sy, e.dir, e.bulletSpeed || ENEMY_BULLET_SPEED, "enemy", 0, vertical ? e.x : e.y));
       SFX.play("enemyShoot");
     },
 
+    // All bullets advance in lockstep sub-steps. Stepping them one at a time
+    // would let two shots closing head-on swap places inside a single frame
+    // and miss each other entirely.
     updateBullets: function (dt) {
-      for (var i = this.bullets.length - 1; i >= 0; i--) {
-        var b = this.bullets[i];
-        var dist = b.speed * dt;
-        var steps = Math.max(1, Math.ceil(dist / BULLET_STEP));
-        var sd = dist / steps;
-        var dead = false;
-        for (var s = 0; s < steps; s++) {
-          if (this.stepBullet(b)) { dead = true; break; }
-          b.x += DIRS[b.dir].x * sd;
-          b.y += DIRS[b.dir].y * sd;
+      if (!this.bullets.length) return;
+      var maxDist = 0;
+      for (var i = 0; i < this.bullets.length; i++) maxDist = Math.max(maxDist, this.bullets[i].speed * dt);
+      var steps = Math.max(1, Math.ceil(maxDist / BULLET_STEP));
+      for (var s = 0; s < steps; s++) {
+        for (var j = this.bullets.length - 1; j >= 0; j--) {
+          if (this.stepBullet(this.bullets[j])) this.bullets.splice(j, 1);
         }
-        if (dead) this.bullets.splice(i, 1);
+        this.collideBullets();
+        for (var k = 0; k < this.bullets.length; k++) {
+          var b = this.bullets[k];
+          var d = b.speed * dt / steps;
+          b.x += DIRS[b.dir].x * d;
+          b.y += DIRS[b.dir].y * d;
+        }
       }
+      this.collideBullets();
+    },
+
+    // Opposing shots annihilate on contact, as in the original — blocking an
+    // incoming round is a real defensive move. Same-side bullets pass through
+    // each other so a second player never disarms the first.
+    collideBullets: function () {
+      var bs = this.bullets, dead = null;
+      for (var i = 0; i < bs.length; i++) {
+        if (dead && dead[i]) continue;
+        for (var j = i + 1; j < bs.length; j++) {
+          if (dead && dead[j]) continue;
+          var a = bs[i], b = bs[j];
+          if (a.owner === b.owner) continue;
+          if (!rectsOverlap(a.x + 1, a.y + 1, 6, 6, b.x + 1, b.y + 1, 6, 6)) continue;
+          if (!dead) dead = {};
+          dead[i] = true; dead[j] = true;
+          this.explode((a.x + b.x) / 2 + 4, (a.y + b.y) / 2 + 4, "spark");
+          SFX.play("steel");
+          break;
+        }
+      }
+      if (!dead) return;
+      var keep = [];
+      for (var k = 0; k < bs.length; k++) if (!dead[k]) keep.push(bs[k]);
+      this.bullets = keep;
     },
 
     // Collision probe for the bullet's current position. Returns true when the
@@ -462,7 +499,7 @@
       e.alive = false;
       this.addScore(e.score);
       this.destroyedCount++;
-      this.explosions.push({ x: e.x, y: e.y, frame: 0, big: true });
+      this.explode(e.x + 8, e.y + 8, "tank");
       SFX.play("explosion");
       if (e.type === "bonus") this.spawnPowerupAt(e.x, e.y);
       else this.maybeSpawnPowerup();
@@ -473,7 +510,7 @@
       p.lives--;
       p.upgrade = 0;
       p.respawnBlocked = 0;
-      this.explosions.push({ x: p.x, y: p.y, frame: 0, big: true });
+      this.explode(p.x + 8, p.y + 8, "tank");
       SFX.play("explosion");
       if (p.lives > 0) p.respawnTimer = 1.5;
       else this.checkAllPlayersDead();
@@ -494,7 +531,7 @@
     destroyBase: function () {
       if (!this.baseAlive) return;
       this.baseAlive = false;
-      this.explosions.push({ x: 96, y: 192, frame: 0, big: true });
+      this.explode(104, 200, "tank");
       SFX.play("bigExplosion");
       this.finishGame("base");
     },
@@ -605,7 +642,7 @@
         e.alive = false;
         this.addScore(e.score);
         this.destroyedCount++;
-        this.explosions.push({ x: e.x, y: e.y, frame: 0, big: true });
+        this.explode(e.x + 8, e.y + 8, "tank");
         n++;
       }
       if (!n) return;
@@ -632,14 +669,18 @@
       }
     },
 
-    spark: function (x, y) { this.explosions.push({ x: Math.round(x) - 8, y: Math.round(y) - 8, frame: 0, big: false }); },
+    // Centre-anchored so the flash lands exactly where the hit did. `spark` is
+    // the small wall/bullet flash, `tank` the kill blast.
+    explode: function (cx, cy, kind) {
+      this.explosions.push({ cx: cx, cy: cy, t: 0, kind: kind || "spark" });
+    },
+    spark: function (x, y) { this.explode(x, y, "spark"); },
 
     updateExplosions: function (dt) {
       for (var i = this.explosions.length - 1; i >= 0; i--) {
         var e = this.explosions[i];
-        e.frame += dt;
-        var dur = e.big ? 0.6 : 0.22;
-        if (e.frame > dur) this.explosions.splice(i, 1);
+        e.t += dt;
+        if (e.t > (e.kind === "tank" ? EXPLOSION_TANK : EXPLOSION_SPARK)) this.explosions.splice(i, 1);
       }
     },
 
@@ -718,13 +759,16 @@
       for (var e = 0; e < this.explosions.length; e++) this.drawExplosion(ctx, this.explosions[e]);
     },
 
+    tankSet: function (key) { return Sprites.TANK_SETS[key] || Sprites.TANK_FRAMES; },
+
     drawTanks: function (ctx) {
       var movingFrame = Math.floor(this.time * 10) % 2;
       for (var i = 0; i < this.players.length; i++) {
         var p = this.players[i];
         if (!p.alive) continue;
         var frame = p.moved ? movingFrame : 0;
-        Sprites.draw(ctx, Sprites.TANK_FRAMES[frame][p.dir], p.x, p.y, 1, Sprites.PALETTES.player);
+        var pkey = p.id === 0 ? "player" : "player2";
+        Sprites.draw(ctx, this.tankSet(pkey)[frame][p.dir], p.x, p.y, 1, Sprites.PALETTES[pkey]);
         if ((p.shieldUntil > this.time || p.invincibleUntil > this.time) && Math.floor(this.time * 10) % 2 === 0) {
           ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1; ctx.strokeRect(p.x + 0.5, p.y + 0.5, 15, 15);
         }
@@ -735,8 +779,10 @@
         var pal = e.palette;
         if (e.spawning) pal = Math.floor(this.time * 10) % 2 === 0 ? "bonusA" : "bonusB";
         else if (e.type === "bonus") pal = Math.floor(this.time * 8) % 2 === 0 ? "bonusA" : "bonusB";
+        // The heavy reads its remaining hits through colour.
+        else if (e.type === "armor") pal = "armor" + Math.max(1, Math.min(4, e.hp));
         var frame2 = e.moved ? movingFrame : 0;
-        Sprites.draw(ctx, Sprites.TANK_FRAMES[frame2][e.dir], e.x, e.y, 1, Sprites.PALETTES[pal]);
+        Sprites.draw(ctx, this.tankSet(e.type)[frame2][e.dir], e.x, e.y, 1, Sprites.PALETTES[pal]);
       }
     },
 
@@ -745,14 +791,12 @@
     },
 
     drawExplosion: function (ctx, e) {
-      var dur = e.big ? 0.6 : 0.22;
-      var p = Math.min(1, e.frame / dur);
-      var cx = e.x + 8, cy = e.y + 8;
-      var R = 3 + p * (e.big ? 13 : 6);
-      ctx.fillStyle = p < 0.5 ? "#fff3c0" : "#ffb020";
-      ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "#ff7a00";
-      ctx.beginPath(); ctx.arc(cx, cy, R * 0.6, 0, Math.PI * 2); ctx.fill();
+      var tank = e.kind === "tank";
+      var frames = tank ? Sprites.EXPLOSION : Sprites.SPARK;
+      var dur = tank ? EXPLOSION_TANK : EXPLOSION_SPARK;
+      var idx = Math.min(frames.length - 1, Math.floor((e.t / dur) * frames.length));
+      var half = tank ? 8 : 4;
+      Sprites.draw(ctx, frames[idx], e.cx - half, e.cy - half, 1, Sprites.EXPLOSION_PAL);
     },
 
     drawMiniTank: function (ctx, x, y, paletteKey) {
@@ -776,7 +820,7 @@
         var p = this.players[i];
         Sprites.drawText(ctx, i === 0 ? T("hud.ip") : T("hud.iip"), fx, py, 2, gold);
         var lives = Math.max(0, p.lives);
-        var pal = i === 0 ? "player" : "basic";
+        var pal = i === 0 ? "player" : "player2";
         // Beyond a couple of rows the icons would run into the next block, so
         // large counts collapse to "<icon> Xn".
         if (lives <= LIVES_ICON_MAX) {
